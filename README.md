@@ -11,10 +11,9 @@ Each skill lives in its own folder under `Skills/` with a `SKILL.md` file. Some 
 
 - `review-paper`, `review-paper-light`, `review-paper-checks`, `review-pap`, `review-grant`
 
-**Feedback on your code.** Skills that check whether the analysis code does what the paper says it does, hunt for errors in a recent change, or explain a change well enough that a coauthor could defend it.
+**Feedback on your code.** Skills that check whether the analysis code does what the paper says it does, or explain a change well enough that a coauthor could defend it.
 
 - `review-paper-code`: Paper–code reproducibility and alignment review.
-- `audit-analysis`: Adversarial audit of changed analysis code, run by an isolated subagent.
 - `explain-diff`: Explain a code change as an offline HTML page with a quiz.
 
 **Communicating your results.** Skills that turn a finished paper into something for a different audience.
@@ -22,6 +21,11 @@ Each skill lives in its own folder under `Skills/` with a `SKILL.md` file. Some 
 - `paper-version`: Policy brief, one-page, or five-page summary with a standalone HTML page.
 - `explorable-deck`: A Quarto reveal.js slide deck built around a running example and live, presenter-driven figures.
 - `explorable-beamer`: The same deck in LaTeX beamer, with TikZ stages the presenter steps through, a handout build, and a screenshot-and-log check of every page.
+- `paper-website`: A digital edition of the paper as a static website, built from the LaTeX source, with the PDF's own numbering, search, linked references, and optional figures drawn from aggregate data.
+
+**Writing.**
+
+- `voice-builder`: Build, test and maintain a voice file from your own papers, so the agent edits and drafts in your voice.
 
 **Utilities.**
 
@@ -34,7 +38,7 @@ These are [Claude Code skills](https://docs.anthropic.com/en/docs/claude-code). 
 
 A global install (`~/.claude/skills/`) is available in every project. A project-local install (`.claude/skills/`) applies only to that repository. Skills are picked up the next time you start Claude Code in the target directory.
 
-The review skills, `audit-analysis`, `explain-diff`, and `paper-version` set `disable-model-invocation: true`, so they run only when you explicitly type their `/` command. Claude will never launch a multi-agent review on its own. `pdf-to-markdown`, `explorable-deck` and `explorable-beamer` are the exceptions: Claude may reach for them on its own when you ask it to read a PDF or to make a presentation. The two deck skills still run their multi-agent review only when you ask for it, for example with `/explorable-beamer review`, or `full` to add the creative director.
+The review skills, `explain-diff`, and `paper-version` set `disable-model-invocation: true`, so they run only when you explicitly type their `/` command. Claude will never launch a multi-agent review on its own. `pdf-to-markdown`, `explorable-deck`, `explorable-beamer` and `paper-website` are the exceptions: Claude may reach for them on its own when you ask it to read a PDF, to make a presentation, or to put a paper online. `voice-builder` may also start on its own when you ask for a voice file. The two deck skills still run their multi-agent review only when you ask for it, for example with `/explorable-beamer review`, or `full` to add the creative director.
 
 
 ## Installation
@@ -53,7 +57,7 @@ Re-run the same line later to update.
 
 ### One skill at a time
 
-Every skill except `explorable-deck` and `explorable-beamer` is a single `SKILL.md` file. Replace `<name>` with the skill's folder name:
+Every skill except `explorable-deck`, `explorable-beamer` and `paper-website` is a single `SKILL.md` file. Replace `<name>` with the skill's folder name:
 
 ```bash
 mkdir -p ~/.claude/skills/<name> && curl -o ~/.claude/skills/<name>/SKILL.md \
@@ -62,7 +66,7 @@ mkdir -p ~/.claude/skills/<name> && curl -o ~/.claude/skills/<name>/SKILL.md \
 
 For a project-local install, use `.claude/skills/<name>` as the target instead of `~/.claude/skills/<name>`.
 
-`explorable-deck` and `explorable-beamer` ship a template, reference notes, and helper scripts alongside their `SKILL.md`, so they need the whole folder (replace the name as needed):
+`explorable-deck`, `explorable-beamer` and `paper-website` ship a template, reference notes, and helper scripts alongside their `SKILL.md`, so they need the whole folder (replace the name as needed):
 
 ```bash
 git clone --depth 1 https://github.com/claesbackman/AI-research-feedback.git /tmp/airf && mkdir -p ~/.claude/skills && cp -R /tmp/airf/Skills/explorable-deck ~/.claude/skills/ && rm -rf /tmp/airf
@@ -77,7 +81,7 @@ The review skills share one design. Each launches several specialised review age
 
 | Command | What it does | Agents | Report |
 |---|---|---|---|
-| `/review-paper` | Full referee-style review of a paper, including a steelman and an attack on the contribution grounded in the paper's own bibliography | 8 | `PRE_SUBMISSION_REVIEW_[date].md` |
+| `/review-paper` | Full referee-style review of a paper, including six diagnostic questions on the contribution and a verification pass that removes wrong and marginal findings | 8 | `PRE_SUBMISSION_REVIEW_[date].md` |
 | `/review-paper-light` | Fast check of contribution, identification, and causal overclaiming, for quick iteration | 2 | `QUICK_REVIEW_[date].md` |
 | `/review-paper-checks` | Mechanical check of spelling, internal consistency, cross-references, and unsupported claims, with no editorial judgment. Offers to apply the unambiguous fixes to the `.tex` files afterwards | 3 | `PAPER_CHECK_[date].md` |
 | `/review-pap` | Pre-analysis plan review covering specification completeness, identification, statistical analysis, and implementation | 6 | `PAP_REVIEW_[date].md` |
@@ -102,6 +106,8 @@ If no path is given, the skill auto-detects the main file and follows its `\inpu
 | `review-grant` | `NSF`, `NIH`, `ERC`, `HorizonEurope`, `major-funder` (default), `foundation` |
 
 Add journals or funders by editing the recognised names list in the skill file. Add project-specific context in your prompt or in a local `CLAUDE.md`.
+
+**Source of the contribution questions.** The six questions `review-paper` asks about a paper's contribution are from Jason Fletcher, ["How to Write a Top-5 Paper: A Case Study"](https://jasonmfletcher.substack.com/p/how-to-write-a-top-5-paper-a-case).
 
 **Which paper review to run.** `review-paper-checks` is for a draft you already believe in, shortly before submission, when you want to find things that are wrong rather than things that are debatable. `review-paper-light` is for a quick read of the argument while the paper is still moving. `review-paper` is the full report once the draft is close to final.
 
@@ -134,35 +140,6 @@ Discovers the main LaTeX paper and the analysis code, checks reproducibility and
 The default depth, `main`, focuses on the main scripts and core outputs. `full` reviews every detected code file in scope. The report is written to `reviews/code_review_report.md`.
 
 **Requirements:** Claude Code with the `general-purpose` subagent, a LaTeX paper, and Stata, R, or Python analysis code.
-
-### `audit-analysis` — Adversarial Audit of Changed Analysis Code
-
-Finds errors in changed empirical code before a referee does. The skill hands the diff to a subagent with a clean context and tells it to break the code. That isolation is the point: whoever wrote the code, including the current Claude session if it helped, cannot steer the findings. It complements `review-paper-code`, which asks whether the paper matches the code rather than whether the code is right.
-
-| Area | Focus |
-|---|---|
-| Claims vs. code | Do comments and commit messages match what actually runs? |
-| Sample | N before and after every filter, merge, and collapse, taken from logs |
-| Merges | Keys, uniqueness, fate of unmatched observations, duplicate id-period pairs |
-| Variables | Units, logs vs. levels, deflation, lag alignment, name vs. construction |
-| Silent failures | Missings coerced to zero, `if x > 0` on missing, `destring ... force`, `fillna(0)` |
-| Estimation | Clustering level and count, what the fixed effects absorb, weights, estimation N |
-
-Every finding must cite a file, a line, and a quoted excerpt, and is tagged CONFIRMED (visible in the code) or SUSPECTED (needs the data). Unanchored findings are dropped and counted. The auditor also reports, category by category, where it found nothing, and closes with the one thing it could not check without the data.
-
-**Usage:**
-
-```text
-/audit-analysis
-/audit-analysis main
-/audit-analysis abc123
-```
-
-With no argument the working tree and commits are audited against `main`. Pass a branch, tag, or commit to audit against that instead. Diffs above roughly 1,500 changed lines are split across two auditors.
-
-**Output:** Findings are relayed in the terminal, worst first, without softening. Nothing is written or changed in the repository. If you want repairs, that is a separate request.
-
-**Requirements:** Claude Code with the `general-purpose` subagent, and a git repository with Stata, R, or Python analysis code. Logs improve the sample checks but are not required.
 
 ### `explain-diff` — Explain a Code Change
 
@@ -294,6 +271,63 @@ Claude may also pick this skill on its own when you ask for a Beamer, LaTeX, or 
 - Optionally [pdfpc](https://pdfpc.github.io/) to present with speaker notes.
 - Install the whole `Skills/explorable-beamer` folder, not just `SKILL.md`. See [Installation](#one-skill-at-a-time).
 
+### `paper-website` — A Digital Edition of the Paper
+
+Turns a LaTeX paper into a simple static website for an academic audience. Every section becomes a page, and sections, figures, tables and equations keep the numbers they have in the PDF. Footnotes open in place, citations link to the reference list, and hovering over a citation or an exhibit number shows what it points to. The site has full-text search, a light and a dark theme, a "cite this paper" box, and a CSV download under every table.
+
+The skill asks a short list of questions before it builds: whether the site should carry data, which extra pages to include (data and code, questions and answers, errata), how to treat the appendix (including a separate online appendix file), where the site will live, and the colour scheme and typeface. The default scheme shares its palette with the explorable decks, so a paper's site and its slides look like one family. Data comes in three tiers. With no data, figures are the paper's images. With figure data, chosen figures are redrawn from aggregate CSV tables with a table view and a download. The third tier adds a page where readers slice one aggregate table by its dimensions. A guard in the build refuses files that look like microdata.
+
+The build scripts are copied into your project, so you can update the site after every revision with one command and without the skill. The update reports what changed since the last build (pages, renumbered figures and tables), keeps page addresses stable when a section is retitled, leaves a redirect where a page disappears, and can copy the site to its public folder. The site shows the date and git commit of the paper it was built from. Running the installer again upgrades a project to a newer template without touching its settings or hand-written pages.
+
+**Usage:**
+
+```text
+/paper-website
+/paper-website Writing/main.tex
+/paper-website rebuild after the revision
+```
+
+Claude may also pick this skill on its own when you ask for a website, web version, or online version of a paper.
+
+**Output:** A `website_build/` folder in your project (`site.json`, the Python scripts, the theme, the hand-written pages) and the site itself in a folder such as `Website/`, ready to copy to GitHub Pages or any static host. A checker reports broken links, unresolved references, formulas that do not render, and exhibit numbers that differ from the PDF.
+
+**Requirements:**
+
+- pandoc (`brew install pandoc`), required.
+- poppler (`brew install poppler` on macOS, `apt install poppler-utils` on Linux), to convert PDF figures and to compare exhibit numbers with the PDF.
+- Python 3.8 or later. No extra packages.
+- Chrome or Chromium for the rendered check.
+- Install the whole `Skills/paper-website` folder, not just `SKILL.md`. See [Installation](#one-skill-at-a-time).
+
+Sites built with the skill carry a credit line in the footer and the citation of this repository on their data and code page.
+
+**Credit.** The idea of publishing a paper as a website of this kind comes from Paul Novosad and coauthors, who built [nobel-prizes.devdatalab.org](https://nobel-prizes.devdatalab.org/) for their paper. See also Novosad's [post on X](https://x.com/paulnovosad/status/2108204197921620159).
+
+## Writing
+
+### `voice-builder` — A Voice File from Your Own Prose
+
+Reads a folder of your own papers and writes `voice.md`, a short style guide the agent follows when it edits or drafts for you. The skill first sorts the folder: it uses one file per paper, checks each PDF conversion for missing pages and scrambled columns, and sets aside slides, notes and existing voice files. It records who wrote each sample and for whom, and asks you which sections of coauthored papers are yours, whether any text was drafted with AI, and which paper sounds most like you. If all your papers are coauthored, that paper becomes the base. The skill then sorts the patterns it finds into habits, patterns of one type of writing, and quirks of a single paper. It compares them with the writing instructions already in your `CLAUDE.md`, marks each as new, covered or in conflict, and shows them to you with quotations before it writes the file.
+
+Every quoted phrase is checked against its source by text search, and a verification log is added to `sample-notes.md`. The file lists only the words and constructions you chose to ban, not words that are merely absent from the samples, and it holds unchanged passages of your own writing instead of a paragraph written by the model. The skill then proposes one line for `CLAUDE.md` and edits a paragraph of your draft as a test.
+
+**Usage:**
+
+```text
+/voice-builder sample-papers
+/voice-builder sample-papers my-voice.md
+/voice-builder learn
+/voice-builder check
+```
+
+The optional second argument names the output file. `learn` turns a correction you just made into a narrowly scoped change to the voice file, with a change log. `check` tests an existing voice file on a paragraph.
+
+**Output:** `voice.md` in the project root and `sample-notes.md` in the samples folder. An existing voice file is never overwritten without asking, and the check ignores letter case, so `VOICE.md` counts.
+
+**Requirements:** Claude Code and at least three samples of your own writing (`.pdf`, `.tex`, `.md`, `.txt` or `.docx`). No subagents are used.
+
+**Credit.** Inspired by Mihail Velikov's `voice-extractor` skill, which supplied the phased extraction and the verification gate, and by Chris Blattman's [voice pack guide](https://claudeblattman.com/build-your-own/voice/), which supplied the sample notes, the testing on real work and the learning from corrections.
+
 
 ## Utilities
 
@@ -316,7 +350,7 @@ When `pdftotext` (part of poppler) is installed the conversion runs in one shot 
 
 ## How to cite
 
-If you use these skills in your research, please cite the repository. GitHub's "Cite this repository" button on the repo page exports the reference in APA or BibTeX format from the `CITATION.cff` file. In BibTeX:
+If you use these skills in your research, please cite the repository. The archived release has the DOI [10.5281/zenodo.24380120](https://doi.org/10.5281/zenodo.24380120), which always points to the latest version. GitHub's "Cite this repository" button on the repo page exports the reference in APA or BibTeX format from the `CITATION.cff` file. In BibTeX:
 
 ```bibtex
 @misc{backman2026aitools,
@@ -324,6 +358,7 @@ If you use these skills in your research, please cite the repository. GitHub's "
   title        = {{AI} tools for research: {Claude Code} skills for feedback on and communication of academic research},
   year         = {2026},
   version      = {1.0.0},
+  doi          = {10.5281/zenodo.24380120},
   howpublished = {\url{https://github.com/claesbackman/AI-research-feedback}}
 }
 ```
